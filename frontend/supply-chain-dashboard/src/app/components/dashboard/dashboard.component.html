@@ -1,0 +1,117 @@
+<div class="dashboard-container">
+  <header class="dashboard-header">
+    <h1>Supply Chain Visibility Platform</h1>
+    <div class="header-stats">
+      <span class="stat-badge">Active: {{ analytics.shipments.active }}</span>
+      <span class="stat-badge delayed">Delayed: {{ analytics.shipments.delayed }}</span>
+      <span class="stat-badge alerts">Alerts: {{ analytics.inventory.alerts }}</span>
+    </div>
+  </header>
+
+  <div class="dashboard-grid">
+    <div class="card metrics-card">
+      <h2>Key Metrics</h2>
+      <div class="metrics-grid">
+        <div class="metric">
+          <span class="metric-value">{{ analytics.shipments.total }}</span>
+          <span class="metric-label">Total Shipments</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">{{ analytics.shipments.deliveredToday }}</span>
+          <span class="metric-label">Delivered Today</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">{{ analytics.inventory.lowStock }}</span>
+          <span class="metric-label">Low Stock Items</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">{{ predictions.summary.highRisk || 0 }}</span>
+          <span class="metric-label">High Risk Shipments</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card map-card">
+      <h2>Live Shipment Tracking</h2>
+      <div id="shipmentMap" class="map-container"></div>
+    </div>
+
+    <div class="card alerts-card">
+      <h2>Active Alerts</h2>
+      <div class="alerts-list">
+        <div *ngFor="let alert of alerts" class="alert-item" [ngClass]="getSeverityClass(alert.alert.severity)">
+          <div class="alert-header">
+            <span class="alert-type">{{ alert.type }}</span>
+            <button (click)="resolveAlert(alert)" class="resolve-btn">Resolve</button>
+          </div>
+          <p class="alert-message">{{ alert.alert.message }}</p>
+          <span class="alert-time">{{ alert.alert.timestamp | date:'short' }}</span>
+        </div>
+        <div *ngIf="alerts.length === 0" class="no-alerts">
+          No active alerts
+        </div>
+      </div>
+    </div>
+
+    <div class="card shipments-card">
+      <h2>Active Shipments</h2>
+      <div class="shipments-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Tracking #</th>
+              <th>Status</th>
+              <th>Origin</th>
+              <th>Destination</th>
+              <th>ETA</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let shipment of activeShipments">
+              <td>{{ shipment.trackingNumber }}</td>
+              <td>
+                <span class="status-badge" [ngClass]="'status-' + shipment.status">
+                  {{ shipment.status }}
+                </span>
+              </td>
+              <td>{{ shipment.origin?.location?.city || 'N/A' }}</td>
+              <td>{{ shipment.destination?.location?.city || 'N/A' }}</td>
+              <td>{{ shipment.destination?.estimatedArrival | date:'short' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card chart-card">
+      <h2>Shipment Trends</h2>
+      <canvas id="trendsChart"></canvas>
+    </div>
+
+    <div class="card chart-card">
+      <h2>Delivery Performance</h2>
+      <canvas id="performanceChart"></canvas>
+    </div>
+
+    <div class="card predictions-card">
+      <h2>Delay Predictions</h2>
+      <div class="predictions-summary">
+        <div class="risk-level">
+          <span class="risk-badge high">High Risk: {{ predictions.summary.highRisk || 0 }}</span>
+          <span class="risk-badge medium">Medium Risk: {{ predictions.summary.mediumRisk || 0 }}</span>
+          <span class="risk-badge low">Low Risk: {{ predictions.summary.lowRisk || 0 }}</span>
+        </div>
+      </div>
+      <div class="predictions-list">
+        <div *ngFor="let prediction of predictions.predictions?.slice(0, 5)" 
+             class="prediction-item" [ngClass]="getRiskClass(prediction.riskLevel)">
+          <span class="tracking">{{ prediction.trackingNumber }}</span>
+          <span class="risk">{{ prediction.riskLevel }}</span>
+          <span class="delay" *ngIf="prediction.estimatedDelay">
+            {{ prediction.estimatedDelay.minutes }} min delay
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+}</div>
