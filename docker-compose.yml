@@ -1,0 +1,125 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: supply-chain-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: supply-chain
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - supply-chain-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: supply-chain-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - supply-chain-network
+
+  node-api:
+    build:
+      context: ./backend/node-api
+      dockerfile: Dockerfile
+    container_name: supply-chain-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017/supply-chain?authSource=admin
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret}
+      ENABLE_IOT_SIMULATION: "true"
+    depends_on:
+      - mongodb
+      - redis
+    volumes:
+      - ./backend/node-api:/app
+      - /app/node_modules
+    networks:
+      - supply-chain-network
+
+  analytics-service:
+    build:
+      context: ./backend/analytics-service
+      dockerfile: Dockerfile
+    container_name: supply-chain-analytics
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5001
+      ConnectionStrings__SqlServer: "Server=sqlserver;Database=SupplyChainAnalytics;User Id=sa;Password=YourStrong@Password123;TrustServerCertificate=true"
+      ConnectionStrings__MongoDB: "mongodb://admin:password123@mongodb:27017/supply-chain?authSource=admin"
+    depends_on:
+      - mongodb
+      - sqlserver
+    networks:
+      - supply-chain-network
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: supply-chain-sqlserver
+    restart: unless-stopped
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong@Password123"
+      MSSQL_PID: "Express"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - supply-chain-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: supply-chain-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      - node-api
+    networks:
+      - supply-chain-network
+
+  ml-service:
+    build:
+      context: ./ml-models
+      dockerfile: Dockerfile
+    container_name: supply-chain-ml
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_ENV: production
+      DATABASE_URL: "mongodb://admin:password123@mongodb:27017/supply-chain?authSource=admin"
+    depends_on:
+      - mongodb
+    networks:
+      - supply-chain-network
+
+volumes:
+  mongodb_data:
+  redis_data:
+  sqlserver_data:
+
+networks:
+  supply-chain-network:
+    driver: bridge
